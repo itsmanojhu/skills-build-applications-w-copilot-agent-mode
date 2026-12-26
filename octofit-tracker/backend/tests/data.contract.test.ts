@@ -34,6 +34,16 @@ describe('OctoFit data contract', () => {
     expect(error?.errors.minutes).toBeDefined();
     expect(error?.errors.points).toBeDefined();
     expect(error?.errors.occurredAt).toBeDefined();
+    const invalidValues = new Activity({
+      user: new mongoose.Types.ObjectId(),
+      team: new mongoose.Types.ObjectId(),
+      type: 'run',
+      minutes: 0,
+      points: -1,
+      occurredAt: new Date(),
+    }).validateSync();
+    expect(invalidValues?.errors.minutes).toBeDefined();
+    expect(invalidValues?.errors.points).toBeDefined();
   });
   it('defines workout suggestions with focus, duration, and difficulty', () => {
     const workout = new Workout({ title: 'Intervals' });
@@ -41,6 +51,7 @@ describe('OctoFit data contract', () => {
     expect(error?.errors.focus).toBeDefined();
     expect(error?.errors.minutes).toBeDefined();
     expect(error?.errors.difficulty).toBeDefined();
+    expect(new Workout({ title: 'Short', focus: 'strength', minutes: 0, difficulty: 'easy' }).validateSync()?.errors.minutes).toBeDefined();
   });
 
   it('seeds representative data for all four capabilities idempotently', async () => {
@@ -100,16 +111,23 @@ describe('OctoFit data contract', () => {
       expect(first.workouts).toBeGreaterThanOrEqual(3);
       await mongoose.connect(mongo.getUri());
       const seededMona = await User.findOne({ email: 'mona@example.com' });
+      const seededLeela = await User.findOne({ email: 'leela@example.com' });
       const seededTeam = await Team.findOne({ name: 'Octocats' });
       const retainedPreviousTeam = await Team.findById(previousTeam._id);
       expect(seededMona).toBeTruthy();
+      expect(seededLeela).toBeTruthy();
       expect(seededTeam).toBeTruthy();
       expect(retainedPreviousTeam).toBeTruthy();
       if (!seededMona || !seededTeam || !seededMona.team || !retainedPreviousTeam) throw new Error('Seed did not create linked Octocats fixtures');
+      if (!seededLeela || !seededLeela.team) throw new Error('Seed did not create the Leela fixture');
       expect(seededMona.team.toString()).toBe(seededTeam._id.toString());
       expect(seededTeam.members.map((member) => member.toString())).toContain(seededMona._id.toString());
+      expect(seededLeela.team.toString()).toBe(seededTeam._id.toString());
+      expect(seededTeam.members.map((member) => member.toString())).toContain(seededLeela._id.toString());
       expect(retainedPreviousTeam.members.map((member) => member.toString())).not.toContain(seededMona._id.toString());
       expect(await Activity.exists({ user: seededMona._id, team: seededTeam._id, type: 'run' })).toBeTruthy();
+      expect(await Activity.exists({ user: seededLeela._id, team: seededTeam._id, type: 'walk' })).toBeTruthy();
+      expect(await Workout.exists({ title: 'Mobility Flow', focus: 'mobility' })).toBeTruthy();
       expect(await User.exists({ _id: sentinelUser._id })).toBeTruthy();
       expect(await Team.exists({ _id: sentinelTeam._id })).toBeTruthy();
       expect(await Activity.exists({ _id: sentinelActivity._id })).toBeTruthy();
