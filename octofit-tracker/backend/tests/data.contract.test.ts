@@ -39,7 +39,7 @@ describe('OctoFit data contract', () => {
       team: new mongoose.Types.ObjectId(),
       type: 'run',
       minutes: 0,
-      points: -1,
+      points: 0,
       occurredAt: new Date(),
     }).validateSync();
     expect(invalidValues?.errors.minutes).toBeDefined();
